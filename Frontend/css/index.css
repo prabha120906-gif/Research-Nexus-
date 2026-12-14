@@ -1,0 +1,54 @@
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { display: flex; height: 100vh; width: 100vw; overflow: hidden; background-color: #f4f6f9; }
+
+        /* LEFT FORM SECTION */
+        .left-panel {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #ffffff;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .form-container { width: 100%; max-width: 380px; }
+
+        /* TAB HEADERS */
+        .tab-header { display: flex; border-bottom: 2px solid #e0e0e0; margin-bottom: 25px; }
+        .tab-btn {
+            flex: 1; text-align: center; padding: 12px 0; font-weight: bold; font-size: 1rem;
+            color: #666; cursor: pointer; transition: 0.3s; border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active { color: #1e3c72; border-bottom: 3px solid #1e3c72; }
+
+        /* FORM STYLES */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 6px; }
+        .form-control {
+            width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px;
+            font-size: 0.95rem; outline: none; transition: 0.2s;
+        }
+        .form-control:focus { border-color: #1e3c72; }
+
+        .btn-submit {
+            width: 100%; padding: 12px; background: #1e3c72; color: white; border: none;
+            border-radius: 6px; font-weight: bold; font-size: 1rem; cursor: pointer; margin-top: 10px; transition: 0.3s;
+        }
+        .btn-submit:hover { background: #162c54; }
+
+        /* RIGHT BANNER PANEL */
+        .right-panel {
+            flex: 1.2;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 50px;
+        }
+
+        .right-panel h1 { font-size: 2.5rem; font-weight: 700; margin-bottom: 15px; }
+        .right-panel p { font-size: 1rem; opacity: 0.9; max-width: 480px; line-height: 1.6; }

@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - Research Nexus</title>
+    <link rel="stylesheet" href="css/student.css">
+    <style>
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- TOAST NOTIFICATION CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- STUDENT ROLE SELECTION MODAL -->
+<div id="studentRoleModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+        <h2>Select Student Workspace Mode</h2>
+        <p>Select your working mode for this session. You can switch anytime later.</p>
+
+        <button class="role-opt-btn btn-sup" onclick="setStudentView('leader')">
+            👑 Enter as Team Leader (My Project)
+        </button>
+
+        <button class="role-opt-btn btn-mem" onclick="setStudentView('member')">
+            🤝 Enter as Team Member (Joined Projects)
+        </button>
+    </div>
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <div class="profile-card">
+        <div class="avatar-circle" id="avatarBox"><span id="avatarInitials">S</span></div>
+        <h3 id="studentName">Welcome, Loading...</h3>
+        <p id="studentDept">Department</p>
+        <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 2px;">Roll No: <span id="studentRoll">--</span></p>
+        <span id="currentStudentRoleBadge" class="role-badge" style="background:#ffc107; color:#1e293b; padding:4px 8px; border-radius:4px; font-weight:bold; display:inline-block; margin-top:8px;">
+            MODE: TEAM LEADER
+        </span>
+    </div>
+    
+    <button class="switch-btn" onclick="openStudentRoleModal()">🔄 Switch Mode</button>
+    <hr class="divider">
+
+    <ul class="nav-links" id="studentNavLinksContainer">
+        <!-- Dynamic Nav Links Inserted Via JavaScript -->
+    </ul>
+
+    <button class="logout-btn" onclick="logout()">Logout</button>
+</div>
+
+<!-- MAIN CONTENT AREA -->
+<div class="main-content">
+    <!-- Header Bar -->
+    <div class="header-bar">
+        <h2 id="sectionTitle">Dashboard Overview</h2>
+    </div>
+
+    <!-- DYNAMIC DISPLAY AREA -->
+    <div id="displayArea">
+        <!-- Content renders here dynamically -->
+    </div>
+</div>
+
+<script>
+let currentStudentMode = 'leader';
+let selectedMembers = [];
+let activeProjectData = null;
+let displayedNotifications = new Set();
+
+// Session User Data Resolution from Local Storage
+let user = JSON.parse(localStorage.getItem('user')) || {};
+let leaderId = localStorage.getItem('student_id') || user.Student_ID || user.id || '1';
+let leaderName = localStorage.getItem('student_name') || user.Name || user.name || 'Student';
+let leaderDept = localStorage.getItem('student_dept') || user.Department || user.department || 'Computer Science';
+let leaderRoll = localStorage.getItem('student_roll') || user.Roll_Number || user.roll_number || 'N/A';
+let currentStudentProjectId = localStorage.getItem('project_id') || null;
+
+// Initialization on DOM Load
+document.addEventListener('DOMContentLoaded', () => {
+    loadUserProfile();
+    fetchAndSyncProfileFromDB();
+    fetchActiveProjectId();
+    setStudentView('leader');
+});
+
+// --- DYNAMIC PROFILE & DB SYNC ---
+async function fetchAndSyncProfileFromDB() {
+    if (!leaderId) return;
+
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/api/student/profile/${leaderId}`);
+        const data = await res.json();
+
+        if (data.status === 'success' && data.student) {
+            const st = data.student;
+            leaderName = st.Name || st.name || leaderName;
+            leaderDept = st.Department || st.department || leaderDept;
+            leaderRoll = st.Roll_Number || st.roll_number || leaderRoll;
+
+            // Update Local Storage
+            localStorage.setItem('student_name', leaderName);
+            localStorage.setItem('student_dept', leaderDept);
+            localStorage.setItem('student_roll', leaderRoll);
+            
+            // Re-render Profile Info
+            loadUserProfile();
+        }
+    } catch (err) {
+        console.warn("Using local storage credentials for rendering.");
+    }
+}
+
+function loadUserProfile() {
+    const nameElem = document.getElementById('studentName');
+    const deptElem = document.getElementById('studentDept');
+    const rollElem = document.getElementById('studentRoll');
+    const avatarInitials = document.getElementById('avatarInitials');
+
+    if (nameElem) nameElem.innerText = `Welcome, ${leaderName}`;
+    if (deptElem) deptElem.innerText = leaderDept;
+    if (rollElem) rollElem.innerText = leaderRoll;
+
+    if (avatarInitials && leaderName) {
+        avatarInitials.innerText = leaderName.trim().charAt(0).toUpperCase();
+    }
+}
+
+// --- MODALS & NAVIGATION ---
+function openStudentRoleModal() {
+    const modal = document.getElementById('studentRoleModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeStudentRoleModal() {
+    const modal = document.getElementById('studentRoleModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function logout() {
+    localStorage.clear();
+    alert("Logging out...");
+    window.location.href = "index.html";
+}
+
+async function fetchActiveProjectId() {
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/api/student/my-project/${leaderId}`);
+        const data = await res.json();
+        if (data.status === 'success' && data.has_team) {
+            activeProjectData = data.project;
+            currentStudentProjectId = data.project.Team_ID;
+            localStorage.setItem('project_id', currentStudentProjectId);
+        } else {
+            activeProjectData = null;
+        }
+    } catch (err) {
+        console.error("Failed to fetch active project ID:", err);
+    }
+}
+
+function setStudentView(mode) {
+    currentStudentMode = mode;
+    closeStudentRoleModal();
+
+    const badge = document.getElementById('currentStudentRoleBadge');
+    const navContainer = document.getElementById('studentNavLinksContainer');
+
+    if (mode === 'leader') {
+        if (badge) {
+            badge.innerText = 'MODE: TEAM LEADER';
+            badge.style.background = '#ffc107';
+            badge.style.color = '#1e293b';
+        }
+
+        if (navContainer) {
+            navContainer.innerHTML = `
+                <li><a href="javascript:void(0)" id="nav-overview" class="student-nav active" onclick="showSection('overview')">📌 Workspace Overview</a></li>
+                <li><a href="javascript:void(0)" id="nav-active_team" class="student-nav" onclick="showSection('active_team')">👥 Active Team (Leader)</a></li>
+                <li><a href="javascript:void(0)" id="nav-team" class="student-nav" onclick="showSection('team')">➕ Register Project & Team</a></li>
+                <li><a href="javascript:void(0)" id="nav-documents" class="student-nav" onclick="showSection('documents')">📁 Upload Official Docs</a></li>
+                <li><a href="javascript:void(0)" id="nav-tasks" class="student-nav" onclick="showSection('tasks')">📊 Assign Member Tasks</a></li>
+                <li><a href="javascript:void(0)" id="nav-profile" class="student-nav" onclick="showSection('profile')">⚙️ Profile Settings</a></li>
+            `;
+        }
+    } else {
+        if (badge) {
+            badge.innerText = 'MODE: TEAM MEMBER';
+            badge.style.background = '#28a745';
+            badge.style.color = '#ffffff';
+        }
+
+        if (navContainer) {
+            navContainer.innerHTML = `
+                <li><a href="javascript:void(0)" id="nav-overview" class="student-nav active" onclick="showSection('overview')">📌 Workspace Overview</a></li>
+                <li><a href="javascript:void(0)" id="nav-joined_team" class="student-nav" onclick="showSection('joined_team')">🤝 Joined Team Info</a></li>
+                <li><a href="javascript:void(0)" id="nav-my_tasks" class="student-nav" onclick="showSection('my_tasks')">✅ My Assigned Tasks</a></li>
+                <li><a href="javascript:void(0)" id="nav-view_docs" class="student-nav" onclick="showSection('view_docs')">📑 View Shared Documents</a></li>
+                <li><a href="javascript:void(0)" id="nav-profile" class="student-nav" onclick="showSection('profile')">⚙️ Profile Settings</a></li>
+            `;
+        }
+    }
+
+    showSection('overview');
+}
+
+function setActiveNav(section) {
+    document.querySelectorAll('.student-nav').forEach(a => a.classList.remove('active'));
+    const activeLink = document.getElementById(`nav-${section}`);
+    if(activeLink) activeLink.classList.add('active');
+}
+
+// --- MAIN UI SECTIONS ---
+function showSection(sectionKey) {
+    setActiveNav(sectionKey);
+    const titleElem = document.getElementById('sectionTitle');
+    const displayArea = document.getElementById('displayArea');
+
+    if (!displayArea) return;
+
+    if (sectionKey === 'overview') {
+        if (titleElem) titleElem.innerText = "Dashboard Overview";
+        loadStudentOverview();
+    } 
+    else if (sectionKey === 'active_team') {
+        if (titleElem) titleElem.innerText = "Active Team (Leader Workspace)";
+        loadActiveTeam();
+    }
+    else if (sectionKey === 'team') {
+        if (titleElem) titleElem.innerText = "Register Project & Form Team";
+        displayArea.innerHTML = `
+            <div class="content-card">
+                <h3>1. Project Details</h3>
+                <div class="form-group" style="margin-top:15px; margin-bottom:12px;">
+                    <label>Project Title</label>
+                    <input type="text" id="projectTitle" class="form-control" placeholder="e.g. Smart Cane for Visually Impaired">
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                    <label>Domain / Category</label>
+                    <input type="text" id="projectDomain" class="form-control" placeholder="e.g. IoT / Embedded Systems">
+                </div>
+                <div class="form-group" style="margin-bottom:20px;">
+                    <label>Select Faculty Supervisor</label>
+                    <select id="supervisorSelect" class="form-control">
+                        <option value="">Loading faculty list...</option>
+                    </select>
+                </div>
+
+                <h3 style="margin-top: 25px;">2. Add Team Members</h3>
+                <div style="display:flex; gap:10px; margin-top:10px; margin-bottom: 15px;">
+                    <select id="searchDeptSelect" class="form-control" style="flex:1;">
+                        <option value="">Loading Courses...</option>
+                    </select>
+                    <input type="text" id="searchRollInput" class="form-control" style="flex:1;" placeholder="Enter Roll No / PRN">
+                    <button class="btn-primary" style="flex:1;" onclick="searchAndAddMemberByRoll()">Add Member</button>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Roll No</th>
+                            <th>Student Name</th>
+                            <th>Department</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memberTableBody">
+                    </tbody>
+                </table>
+
+                <button class="btn-success" style="margin-top:20px;" onclick="submitTeamProposal()">🚀 Submit & Register Team Proposal</button>
+            </div>
+        `;
+        renderMembers();
+        loadFacultyDropdown();
+        loadDepartmentsDropdown();
+    }
+    else if (sectionKey === 'documents') {
+        if (titleElem) titleElem.innerText = "Upload Official Documents";
+        loadDocumentsSection();
+    }
+    else if (sectionKey === 'tasks') {
+        if (titleElem) titleElem.innerText = "Assign Tasks to Members";
+        displayArea.innerHTML = `
+            <div class="content-card">
+                <h3>Assign & Track Member Tasks</h3>
+                <div class="form-group" style="margin-top:15px;">
+                    <label>Select Team Member</label>
+                    <select class="form-control">
+                        <option>Member One</option>
+                        <option>Member Two</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Task Description & Deadline</label>
+                    <input type="text" class="form-control" placeholder="e.g. Design ER Diagram by Monday">
+                </div>
+                <button class="btn-primary" onclick="alert('Task Assigned Successfully!')">📌 Assign Task</button>
+            </div>
+        `;
+    }
+    else if (sectionKey === 'joined_team') {
+        if (titleElem) titleElem.innerText = "Joined Team Info";
+        loadJoinedTeamInfo();
+    }
+    else if (sectionKey === 'my_tasks') {
+        if (titleElem) titleElem.innerText = "My Assigned Tasks";
+        loadMyAssignedTasks();
+    }
+    else if (sectionKey === 'view_docs') {
+        if (titleElem) titleElem.innerText = "Shared Documents";
+        loadDocumentsSection();
+    }
+    else if (sectionKey === 'profile') {
+        if (titleElem) titleElem.innerText = "Profile Settings";
+        displayArea.innerHTML = `
+            <div class="content-card">
+                <h3>⚙ Profile Information (Database Record)</h3>
+                <div class="form-group" style="margin-top:15px;">
+                    <label>Full Student Name</label>
+                    <input type="text" class="form-control" value="${leaderName}" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Roll Number / PRN</label>
+                    <input type="text" class="form-control" value="${leaderRoll}" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Department / Stream</label>
+                    <input type="text" class="form-control" value="${leaderDept}" readonly>
+                </div>
+            </div>
+        `;
+    }
+}
+
+// --- OVERVIEW METRICS ---
+async function loadStudentOverview() {
+    const content = document.getElementById('displayArea');
+    if (!content) return;
+
+    if (currentStudentMode === 'leader') {
+        if (!activeProjectData) {
+            await fetchActiveProjectId();
+        }
+
+        let additionalMembersCount = 0;
+        if (activeProjectData && activeProjectData.members) {
+            additionalMembersCount = activeProjectData.members.filter(m => m.Role && m.Role.toLowerCase() !== 'leader').length;
+        } else {
+            additionalMembersCount = selectedMembers.length;
+        }
+
+        content.innerHTML = `
+            <p style="color: #64748b; margin-bottom: 22px; font-size:0.95rem;">
+                Welcome back, <strong>${leaderName}</strong>! (Roll No: <strong>${leaderRoll}</strong> | Dept: <strong>${leaderDept}</strong>)
+            </p>
+            
+            <div class="dash-section-title">📈 Key Project & Team Metrics</div>
+            <div class="stat-card-grid">
+                <div class="stat-card status-approved" onclick="showSection('active_team')">
+                    <div class="stat-header">
+                        <span class="stat-title">ACTIVE TEAMS</span>
+                        <span class="code-badge">LEADER</span>
+                    </div>
+                    <div class="stat-number">${currentStudentProjectId ? '1 Active Team' : '0 Teams'}</div>
+                    <span class="card-link-text">View Active Team &rarr;</span>
+                </div>
+
+                <div class="stat-card status-pending" onclick="showSection('tasks')">
+                    <div class="stat-header">
+                        <span class="stat-title">PENDING MEMBER TASKS</span>
+                        <span class="shortcut-icon">📋</span>
+                    </div>
+                    <div class="stat-number" id="leader-pending-tasks-count">Loading...</div>
+                    <span class="card-link-text" style="color: #ffc107;" id="leader-pending-tasks-subtext">Review Required &rarr;</span>
+                </div>
+
+                <div class="stat-card status-info" onclick="showSection('active_team')">
+                    <div class="stat-header">
+                        <span class="stat-title">ADDITIONAL MEMBERS</span>
+                        <span class="shortcut-icon">👥</span>
+                    </div>
+                    <div class="stat-number">${additionalMembersCount}</div>
+                    <span class="card-link-text" style="color: #17a2b8;">Active Group &rarr;</span>
+                </div>
+            </div>
+
+            <div class="dash-panel-card">
+                <div class="panel-header">
+                    <span class="panel-title">📊 Team Task Completion Progress</span>
+                    <span style="font-weight: 600; color: #1e3c72;" id="leader-task-percent-text">0% Completed</span>
+                </div>
+                <div class="distribution-bar-wrapper">
+                    <div id="leader-task-bar-completed" class="dist-fill-approved" style="width: 0%;"></div>
+                    <div id="leader-task-bar-pending" class="dist-fill-pending" style="width: 100%;"></div>
+                </div>
+                <div class="legend-container">
+                    <div class="legend-item"><span class="dot-approved"></span> Completed Tasks (<span id="legend-completed-pct">0%</span>)</div>
+                    <div class="legend-item"><span class="dot-pending"></span> Pending / In Progress (<span id="legend-pending-pct">100%</span>)</div>
+                </div>
+            </div>
+
+            <div class="dash-section-title" style="margin-top: 25px;">⚡ Quick Actions</div>
+            <div class="quick-shortcuts-grid">
+                <div class="shortcut-btn-card" onclick="showSection('active_team')">
+                    <span class="shortcut-icon">👥</span>
+                    <span>View Active Team</span>
+                </div>
+                <div class="shortcut-btn-card" onclick="showSection('team')">
+                    <span class="shortcut-icon">➕</span>
+                    <span>Register New Team</span>
+                </div>
+                <div class="shortcut-btn-card" onclick="showSection('documents')">
+                    <span class="shortcut-icon">📁</span>
+                    <span>Upload Official Docs</span>
+                </div>
+                <div class="shortcut-btn-card" onclick="showSection('tasks')">
+                    <span class="shortcut-icon">📌</span>
+                    <span>Assign Member Tasks</span>
+                </div>
+            </div>
+        `;
+
+        // Dynamically populate Leader metrics from backend
+        fetchLeaderOverviewMetrics();
+
+    } else {
+        // TEAM MEMBER WORKSPACE OVERVIEW
+        let projTitleText = "No Joined Project";
+        let joinedTeamId = null;
+
+        try {
+            const res = await fetch(`http://127.0.0.1:5000/api/student/joined-project/${leaderId}`);
+            const data = await res.json();
+            if (data.status === 'success' && data.has_team && data.project) {
+                projTitleText = data.project.Project_Title || "Untitled Project";
+                joinedTeamId = data.project.Team_ID;
+            }
+        } catch (e) {
+            console.error("Error fetching joined project for member overview:", e);
+        }
+
+        content.innerHTML = `
+            <p style="color: #64748b; margin-bottom: 22px; font-size:0.95rem;">
+                Welcome back, <strong>${leaderName}</strong>! Here is your active team contribution summary.
+            </p>
+            
+            <div class="dash-section-title">📊 My Joined Project Summary</div>
+            <div class="stat-card-grid">
+                <div class="stat-card status-info" onclick="showSection('joined_team')">
+                    <div class="stat-header">
+                        <span class="stat-title">JOINED PROJECT</span>
+                        <span style="font-size:1.2rem;">🚀</span>
+                    </div>
+                    <div class="stat-number" id="overview-card-proj-title" style="font-size:1.1rem; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;" title="${projTitleText}">${projTitleText}</div>
+                    <span class="card-link-text">View Team Info &rarr;</span>
+                </div>
+
+                <div class="stat-card status-approved" onclick="showSection('my_tasks')">
+                    <div class="stat-header">
+                        <span class="stat-title">MY ASSIGNED TASKS</span>
+                        <span style="font-size:1.2rem;">✅</span>
+                    </div>
+                    <div class="stat-number" id="overview-card-active-tasks">Loading Tasks...</div>
+                    <span class="card-link-text">Click to view tasks &rarr;</span>
+                </div>
+
+                <div class="stat-card status-approved" onclick="showSection('view_docs')">
+                    <div class="stat-header">
+                        <span class="stat-title">SHARED TEAM DOCS</span>
+                        <span style="font-size:1.2rem;">📑</span>
+                    </div>
+                    <div class="stat-number" id="overview-card-shared-docs">Loading Docs...</div>
+                    <span class="card-link-text">View project docs &rarr;</span>
+                </div>
+            </div>
+        `;
+
+        fetchMemberOverviewMetrics(joinedTeamId);
+    }
+}
+
+async function fetchLeaderOverviewMetrics() {
+    const countElem = document.getElementById('leader-pending-tasks-count');
+    const subtextElem = document.getElementById('leader-pending-tasks-subtext');
+    const percentTextElem = document.getElementById('leader-task-percent-text');
+    const barCompleted = document.getElementById('leader-task-bar-completed');
+    const barPending = document.getElementById('leader-task-bar-pending');
+    const legendCompleted = document.getElementById('legend-completed-pct');
+    const legendPending = document.getElementById('legend-pending-pct');
+
+    // Helper function to set the empty state matching the reference layout
+    const setEmptyState = () => {
+        if (countElem) countElem.innerText = "00";
+        if (subtextElem) subtextElem.innerText = "No Tasks Assigned";
+        if (percentTextElem) percentTextElem.innerText = "0 Completed / 0 Pending";
+        
+        // Empty gray bar (0% fill for both segments)
+        if (barCompleted) barCompleted.style.width = `0%`;
+        if (barPending) {
+            barPending.style.width = `0%`;
+            barPending.style.background = `transparent`;
+        }
+        
+        // Set both percentages in the legend to 0%
+        if (legendCompleted) legendCompleted.innerText = `0%`;
+        if (legendPending) legendPending.innerText = `0%`;
+    };
+
+    if (!currentStudentProjectId) {
+        setEmptyState();
+        return;
+    }
+
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/api/team/tasks/${currentStudentProjectId}`);
+        const data = await res.json();
+
+        if (data.status === 'success' && data.tasks && data.tasks.length > 0) {
+            const tasks = data.tasks;
+            const totalTasks = tasks.length;
+            const pendingTasks = tasks.filter(t => t.Status !== 'Completed').length;
+            const completedTasks = tasks.filter(t => t.Status === 'Completed').length;
+            
+            const completedPct = Math.round((completedTasks / totalTasks) * 100);
+            const pendingPct = 100 - completedPct;
+
+            if (countElem) countElem.innerText = String(pendingTasks).padStart(2, '0');
+            if (subtextElem) subtextElem.innerText = pendingTasks > 0 ? "Pending Completion →" : "All Tasks Completed ✅";
+            
+            if (percentTextElem) percentTextElem.innerText = `${completedTasks} Completed / ${pendingTasks} Pending`;
+            
+            // Set active bar widths
+            if (barCompleted) barCompleted.style.width = `${completedPct}%`;
+            if (barPending) {
+                barPending.style.width = `${pendingPct}%`;
+                barPending.style.background = `#ffc107`; // Pending yellow color
+            }
+            
+            if (legendCompleted) legendCompleted.innerText = `${completedPct}%`;
+            if (legendPending) legendPending.innerText = `${pendingPct}%`;
+        } else {
+            // No tasks found in database
+            setEmptyState();
+        }
+    } catch (e) {
+        console.error("Error fetching leader task metrics:", e);
+        setEmptyState();
+    }
+}
+
+async function fetchMemberOverviewMetrics(joinedTeamId) {
+    // 1. Task Metrics
+    try {
+        const taskRes = await fetch(`http://127.0.0.1:5000/api/student/tasks/${leaderId}`);
+        const taskData = await taskRes.json();
+        const taskElem = document.getElementById('overview-card-active-tasks');
+        if (taskElem && taskData.status === 'success') {
+            const count = taskData.active_count || 0;
+            taskElem.innerText = `${count} Active Task${count === 1 ? '' : 's'}`;
+        } else if (taskElem) {
+            taskElem.innerText = "0 Active Tasks";
+        }
+    } catch (e) { 
+        console.error("Error fetching tasks metric:", e); 
+        const taskElem = document.getElementById('overview-card-active-tasks');
+        if (taskElem) taskElem.innerText = "0 Active Tasks";
+    }
+
+    // 2. Document Metrics
+    try {
+        const docElem = document.getElementById('overview-card-shared-docs');
+
+        // STRICT CHECK: Only fetch docs if the student is actually in a joined team
+        if (joinedTeamId) {
+            const docRes = await fetch(`http://127.0.0.1:5000/api/document/project/${joinedTeamId}`);
+            const docData = await docRes.json();
+            if (docElem && docData.status === 'success') {
+                const docCount = docData.documents ? docData.documents.length : 0;
+                docElem.innerText = `${docCount} File${docCount === 1 ? '' : 's'} Available`;
+            } else if (docElem) {
+                docElem.innerText = "0 Files Available";
+            }
+        } else if (docElem) {
+            // No joined project means 0 shared files available
+            docElem.innerText = "0 Files Available";
+        }
+    } catch (e) { 
+        console.error("Error fetching docs metric:", e); 
+        const docElem = document.getElementById('overview-card-shared-docs');
+        if (docElem) docElem.innerText = "0 Files Available";
+    }
+}
+
+// --- TEAM MEMBER FUNCTIONS ---
+// --- TEAM MEMBER FUNCTIONS ---
+async function loadJoinedTeamInfo() {
+    const container = document.getElementById('displayArea');
+    if (!container) return;
+
+    try {
+        // Retrieve current student user from localStorage/sessionStorage
+        const currentUser = JSON.parse(localStorage.getItem('user') || sessionStorage.getItem('user') || '{}');
+        const studentId = currentUser.Student_ID || currentUser.id || currentUser.student_id;
+
+        if (!studentId) {
+            container.innerHTML = `<div class="content-card"><p style="color:red;">Error: Student session expired. Please log in again.</p></div>`;
+            return;
+        }
+
+        // Fetch explicitly from joined-project endpoint (Team Member Mode)
+        const response = await fetch(`http://127.0.0.1:5000/api/student/joined-project/${studentId}`);
+        const result = await response.json();
+
+        if (result.status === 'success' && result.has_team && result.project) {
+            const project = result.project;
+
+            let statusBadge = '';
+            if (project.Status === 'Pending') {
+                statusBadge = `<span style="background:#ffc107; color:#1e293b; padding:6px 12px; border-radius:4px; font-weight:bold;">⏳ Proposal Pending Approval</span>`;
+            } else if (project.Status === 'Approved') {
+                statusBadge = `<span style="background:#28a745; color:#ffffff; padding:6px 12px; border-radius:4px; font-weight:bold;">✅ Active / Approved</span>`;
+            } else if (project.Status === 'Rejected') {
+                statusBadge = `<span style="background:#dc3545; color:#ffffff; padding:6px 12px; border-radius:4px; font-weight:bold;">❌ Proposal Rejected</span>`;
+            }
+
+            let membersRows = '';
+            if (project.members && project.members.length > 0) {
+                membersRows = project.members.map(m => `
+                    <tr>
+                        <td><b style="color:${m.Role === 'Leader' ? '#2a5298' : '#28a745'};">${m.Role || 'Member'}</b></td>
+                        <td>${m.Roll_Number || '-'}</td>
+                        <td>${m.Name || 'Student'} ${String(m.Student_ID) === String(studentId) ? '(You)' : ''}</td>
+                        <td>${m.Department || '-'}</td>
+                    </tr>
+                `).join('');
+            } else {
+                membersRows = `<tr><td colspan="4" style="text-align:center;">No other roster details available.</td></tr>`;
+            }
+
+            container.innerHTML = `
+                <div class="content-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <h3 style="margin:0; color:#1e3c72;">🤝 Joined Team Workspace</h3>
+                        <div>${statusBadge}</div>
+                    </div>
+                    <hr class="divider">
+                    <p style="margin-top:10px;"><strong>Project Title:</strong> <span style="color:#2a5298; font-weight:bold;">${project.Project_Title || 'N/A'}</span></p>
+                    <p><strong>Project ID:</strong> PROJ-${project.Team_ID}</p>
+                    <p><strong>Domain:</strong> ${project.Domain || 'N/A'}</p>
+                    <p><strong>Supervisor Faculty:</strong> ${project.Supervisor_Name || 'Not Assigned'} ${project.Supervisor_Dept ? `(${project.Supervisor_Dept})` : ''}</p>
+
+                    <h4 style="margin-top:20px; color:#1e3c72;">Full Team Roster:</h4>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Role</th>
+                                <th>Roll No</th>
+                                <th>Student Name</th>
+                                <th>Department</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${membersRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="content-card" style="text-align:center; padding:30px;">
+                    <h3 style="color:#1e3c72;">No Joined Project Team Found</h3>
+                    <p style="color:#666; margin-top:10px;">You are not currently registered as a team member on any project.</p>
+                </div>
+            `;
+        }
+    } catch (err) {
+        console.error("Error loading joined team info:", err);
+        container.innerHTML = `<div class="content-card"><p style="color:red;">Error fetching joined team details.</p></div>`;
+    }
+}
+
+async function loadMyAssignedTasks() {
+    const container = document.getElementById('displayArea');
+    if (!container) return;
+
+    container.innerHTML = `<div class="content-card"><p style="color:#666;">Loading assigned tasks...</p></div>`;
+
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/api/student/tasks/${leaderId}`);
+        const data = await res.json();
+
+        if (data.status === 'success' && data.tasks && data.tasks.length > 0) {
+            let taskCards = data.tasks.map(t => {
+                let prioColor = '#17a2b8';
+                if (t.Priority === 'High') prioColor = '#dc3545';
+                if (t.Priority === 'Medium') prioColor = '#ffc107';
+
+                return `
+                    <div style="padding:15px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px; background:#fff;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h4 style="margin:0; color:#1e3c72;">${t.Task_Title}</h4>
+                            <span style="background:${prioColor}; color:#fff; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:bold;">${t.Priority || 'Normal'}</span>
+                        </div>
+                        <p style="margin:8px 0; color:#475569; font-size:0.9rem;">${t.Task_Description || 'No description provided.'}</p>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:0.85rem; color:#64748b;">
+                            <span>📅 Due: <strong>${t.Due_Date || 'N/A'}</strong></span>
+                            <div>
+                                <label style="margin-right:6px; font-weight:bold;">Status:</label>
+                                <select onchange="updateTaskStatus(${t.Task_ID}, this.value)" style="padding:4px 8px; border-radius:4px; border:1px solid #cbd5e1;">
+                                    <option value="Pending" ${t.Status === 'Pending' ? 'selected' : ''}>Pending</option>
+                                    <option value="In Progress" ${t.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                    <option value="Completed" ${t.Status === 'Completed' ? 'selected' : ''}>Completed</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="content-card">
+                    <h3 style="color:#1e3c72; margin-bottom:15px;">✅ My Assigned Tasks</h3>
+                    ${taskCards}
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="content-card" style="text-align:center; padding:30px;">
+                    <h3 style="color:#1e3c72;">No Active Tasks</h3>
+                    <p style="color:#666; margin-top:10px;">You currently have no tasks assigned to you by your team leader.</p>
+                </div>
+            `;
+        }
+    } catch (err) {
+        console.error("Error loading tasks:", err);
+        container.innerHTML = `<div class="content-card"><p style="color:red;">Error fetching tasks from server.</p></div>`;
+    }
+}
+
+async function updateTaskStatus(taskId, newStatus) {
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/student/task/update-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task_id: taskId, status: newStatus })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            alert(`Task status updated to '${newStatus}'!`);
+        } else {
+            alert('Failed to update task status: ' + data.message);
+        }
+    } catch (err) {
+        console.error('Error updating task status:', err);
+        alert('Server connection failed while updating task status.');
+    }
+}
+
+function renderMembers() {
+    const tbody = document.getElementById('memberTableBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = `
+        <tr>
+            <td><b style="color:#2a5298;">Leader</b></td>
+            <td>${leaderRoll}</td>
+            <td>${leaderName} (You)</td>
+            <td>${leaderDept}</td>
+            <td>-</td>
+        </tr>
+    `;
+
+    selectedMembers.forEach(m => {
+        const mName = m.Name || m.name || 'Member';
+        const mRoll = m.Roll_Number || m.roll_number || 'N/A';
+        const mDept = m.Department || m.department || 'N/A';
+        const mId = m.Student_ID || m.id;
+
+        tbody.innerHTML += `
+            <tr>
+                <td>Member</td>
+                <td>${mRoll}</td>
+                <td>${mName}</td>
+                <td>${mDept}</td>
+                <td><button class="btn-danger" onclick="removeMember(${mId})">Remove</button></td>
+            </tr>
+        `;
+    });
+}
+
+async function loadFacultyDropdown() {
+    const selectBox = document.getElementById('supervisorSelect');
+    if (!selectBox) return;
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/faculty/list');
+        const data = await res.json();
+
+        if (data.status === 'success' && data.faculties && data.faculties.length > 0) {
+            selectBox.innerHTML = '<option value="">-- Select Faculty Guide --</option>';
+            data.faculties.forEach(fac => {
+                selectBox.innerHTML += `<option value="${fac.Faculty_ID || fac.id}">${fac.Name || fac.name} (${fac.Department || ''})</option>`;
+            });
+        } else {
+            selectBox.innerHTML = '<option value="">No registered faculty found</option>';
+        }
+    } catch (err) {
+        selectBox.innerHTML = '<option value="">Error loading faculty list</option>';
+    }
+}
+
+async function loadDepartmentsDropdown() {
+    const deptBox = document.getElementById('searchDeptSelect');
+    if (!deptBox) return;
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/departments/list');
+        const data = await res.json();
+
+        if (data.status === 'success' && data.departments && data.departments.length > 0) {
+            deptBox.innerHTML = '<option value="">-- Select Course / Dept --</option>';
+            data.departments.forEach(dept => {
+                deptBox.innerHTML += `<option value="${dept}">${dept}</option>`;
+            });
+        } else {
+            deptBox.innerHTML = '<option value="">No Courses Available</option>';
+        }
+    } catch (err) {
+        deptBox.innerHTML = '<option value="">Error loading courses</option>';
+    }
+}
+
+async function searchAndAddMemberByRoll() {
+    const dept = document.getElementById('searchDeptSelect').value;
+    const rollNo = document.getElementById('searchRollInput').value.trim();
+
+    if (!dept || !rollNo) {
+        alert("Please select Course/Department and enter Roll Number!");
+        return;
+    }
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/student/search-by-roll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ department: dept, roll_number: rollNo })
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'success') {
+            const foundStudent = data.student;
+            const foundId = foundStudent.Student_ID || foundStudent.id;
+
+            if (selectedMembers.some(m => (m.Student_ID || m.id) === foundId)) {
+                alert("This member is already added!");
+                return;
+            }
+
+            selectedMembers.push(foundStudent);
+            renderMembers();
+            document.getElementById('searchRollInput').value = '';
+            alert(`Added ${foundStudent.Name || foundStudent.name} to team!`);
+        } else {
+            alert(data.message || "Student not found!");
+        }
+    } catch (err) {
+        alert("Error connecting to backend server!");
+    }
+}
+
+function removeMember(studentId) {
+    selectedMembers = selectedMembers.filter(m => (m.Student_ID || m.id) !== studentId);
+    renderMembers();
+}
+
+// MAIN PROPOSAL SUBMIT FUNCTION
+async function submitTeamProposal() {
+    try {
+        const title = document.getElementById('projectTitle')?.value.trim() || '';
+        const domain = document.getElementById('projectDomain')?.value.trim() || '';
+        const supervisorId = document.getElementById('supervisorSelect')?.value || '';
+
+        if (!title || !supervisorId) {
+            alert("Please fill Project Title and select a Faculty Supervisor!");
+            return;
+        }
+
+        const userObj = JSON.parse(localStorage.getItem('user') || '{}');
+        const currentLeaderId = typeof leaderId !== 'undefined' ? leaderId : userObj.Student_ID;
+        const memberIds = selectedMembers.map(m => parseInt(m.Student_ID || m.id));
+
+        const response = await fetch('http://127.0.0.1:5000/api/team/create-proposal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: title,
+                project_title: title,
+                domain: domain,
+                faculty_id: parseInt(supervisorId),
+                leader_id: parseInt(currentLeaderId),
+                members: memberIds
+            })
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.status === 'success') {
+            alert("Team Proposal Submitted Successfully!");
+
+            if (document.getElementById('projectTitle')) document.getElementById('projectTitle').value = '';
+            if (document.getElementById('projectDomain')) document.getElementById('projectDomain').value = '';
+            selectedMembers = [];
+
+            await fetchActiveProjectId();
+            showSection('active_team');
+
+        } else {
+            alert("Error: " + (result.message || "Failed to create proposal"));
+        }
+
+    } catch (error) {
+        console.error("Submission Error:", error);
+        alert("Backend server connection failed!");
+    }
+}
+
+// Render Active Team View (Leader Workspace)
+async function loadActiveTeam() {
+    const container = document.getElementById('displayArea');
+    if (!container) return;
+
+    try {
+        const userObj = JSON.parse(localStorage.getItem('user') || '{}');
+        const stId = (typeof leaderId !== 'undefined' && leaderId) ? leaderId : userObj.Student_ID;
+
+        if (!stId) return;
+
+        const response = await fetch(`http://127.0.0.1:5000/api/student/my-project/${stId}`);
+        const result = await response.json();
+
+        if (result.status === 'success' && result.has_team) {
+            const project = result.project;
+            activeProjectData = project;
+            currentStudentProjectId = project.Team_ID;
+
+            // Status Badge Formatting Logic
+            let statusBadge = '';
+            if (project.Status === 'Pending') {
+                statusBadge = `<span style="background:#ffc107; color:#1e293b; padding:6px 12px; border-radius:4px; font-weight:bold;">⏳ Proposal Pending Approval</span>`;
+            } else if (project.Status === 'Approved') {
+                statusBadge = `<span style="background:#28a745; color:#ffffff; padding:6px 12px; border-radius:4px; font-weight:bold;">✅ Active / Approved</span>`;
+            } else if (project.Status === 'Rejected') {
+                statusBadge = `<span style="background:#dc3545; color:#ffffff; padding:6px 12px; border-radius:4px; font-weight:bold;">❌ Proposal Rejected</span>`;
+            }
+
+            // Build Members Rows
+            let membersRows = '';
+            if (project.members && project.members.length > 0) {
+                membersRows = project.members.map(m => `
+                    <tr>
+                        <td><b style="color:${m.Role === 'Leader' ? '#2a5298' : '#6c757d'};">${m.Role || 'Member'}</b></td>
+                        <td>${m.Roll_Number || '-'}</td>
+                        <td>${m.Name || 'Student'} ${String(m.Student_ID) === String(stId) ? '(You)' : ''}</td>
+                        <td>${m.Department || '-'}</td>
+                    </tr>
+                `).join('');
+            } else {
+                membersRows = `
+                    <tr>
+                        <td><b style="color:#2a5298;">Leader</b></td>
+                        <td>${leaderRoll}</td>
+                        <td>${leaderName} (You)</td>
+                        <td>${leaderDept}</td>
+                    </tr>
+                `;
+            }
+
+            // Inject rendered HTML into Active Team Workspace
+            container.innerHTML = `
+                <div class="content-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <h3 style="margin:0; color:#1e3c72;">👑 Active Team Details (Leader Workspace)</h3>
+                        <div>${statusBadge}</div>
+                    </div>
+                    <hr class="divider">
+                    <p style="margin-top:10px;"><strong>Project Title:</strong> <span style="color:#2a5298; font-weight:bold;">${project.Project_Title || 'N/A'}</span></p>
+                    <p><strong>Project ID:</strong> PROJ-${project.Team_ID}</p>
+                    <p><strong>Domain:</strong> ${project.Domain || 'N/A'}</p>
+                    <p><strong>Supervisor Faculty:</strong> ${project.Supervisor_Name || 'Not Assigned'} ${project.Supervisor_Dept ? `(${project.Supervisor_Dept})` : ''}</p>
+                    <p><strong>Team Leader Name:</strong> ${leaderName}</p>
+                    <p><strong>Department:</strong> ${leaderDept}</p>
+                    <p><strong>Roll Number / PRN:</strong> ${leaderRoll}</p>
+
+                    <h4 style="margin-top:20px; color:#1e3c72;">Registered Team Members:</h4>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Role</th>
+                                <th>Roll No</th>
+                                <th>Student Name</th>
+                                <th>Department</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${membersRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="content-card" style="text-align:center; padding:30px;">
+                    <h3 style="color:#1e3c72;">No Active Team or Proposal Found</h3>
+                    <p style="color:#666; margin-top:10px;">Please go to <strong>'Register Project & Team'</strong> to create and submit a proposal.</p>
+                    <button class="btn-primary" style="margin-top:15px;" onclick="showSection('team')">➕ Register Project & Team</button>
+                </div>
+            `;
+        }
+    } catch (err) {
+        console.error("Error rendering active team:", err);
+        container.innerHTML = `<div class="content-card"><p style="color:red;">Error fetching project details from backend server.</p></div>`;
+    }
+}
+
+// --- DOCUMENTS MODULE ---
+async function loadDocumentsSection() {
+    const content = document.getElementById('displayArea');
+
+    content.innerHTML = `
+        <div style="margin-bottom: 20px; padding: 18px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+            <h3 style="margin-top:0; color:#1e3c72;">📤 Upload New Research Document</h3>
+            <form id="docUploadForm" onsubmit="handleDocumentUpload(event)" style="margin-top:12px;">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+                    <div style="flex:1; min-width:200px;">
+                        <label style="font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">Document Category / Stage</label>
+                        <select id="docTypeSelect" class="form-control" required>
+                            <option value="Synopsis">Project Synopsis</option>
+                            <option value="SRS Document">SRS Document</option>
+                            <option value="System Design">System Architecture / Design</option>
+                            <option value="Draft Report">Draft Research Report</option>
+                            <option value="Final Thesis">Final Thesis / Paper</option>
+                        </select>
+                    </div>
+                    <div style="flex:2; min-width:250px;">
+                        <label style="font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">Select File (PDF, DOCX, ZIP)</label>
+                        <input type="file" id="docFileInput" required class="form-control">
+                    </div>
+                </div>
+                
+                <div style="margin-bottom:12px;">
+                    <label style="font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">Submission Note / Message to Supervisor</label>
+                    <input type="text" id="docNoteInput" class="form-control" placeholder="e.g. Revised Chapter 3 based on your previous feedback.">
+                </div>
+
+                <button type="submit" class="btn-primary">📤 Upload & Submit to Faculty Supervisor</button>
+            </form>
+        </div>
+
+        <hr class="divider" style="background:#e2e8f0; margin:20px 0;">
+
+        <h3 style="color:#1e3c72;">📁 Previously Submitted Documents & Feedback</h3>
+        <div id="studentDocListContainer" style="margin-top:15px;">
+            <p style="color:#666;">Loading document submission history...</p>
+        </div>
+    `;
+
+    fetchStudentProjectDocuments();
+}
+
+async function handleDocumentUpload(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('docFileInput');
+    const docType = document.getElementById('docTypeSelect').value;
+    const note = document.getElementById('docNoteInput').value;
+
+    if (!fileInput.files.length) {
+        alert("Please select a file!");
+        return;
+    }
+
+    if (!currentStudentProjectId) await fetchActiveProjectId();
+
+    if (!currentStudentProjectId) {
+        alert("You are not part of an active project team yet!");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    formData.append('project_id', currentStudentProjectId);
+    formData.append('student_id', leaderId);
+    formData.append('doc_type', docType);
+    formData.append('student_message', note);
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/document/upload', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            alert("Document uploaded successfully!");
+            loadDocumentsSection();
+        } else {
+            alert("Upload failed: " + data.message);
+        }
+    } catch (err) {
+        console.error("Upload error:", err);
+        alert("Error uploading document!");
+    }
+}
+
+async function fetchStudentProjectDocuments() {
+    const container = document.getElementById('studentDocListContainer');
+    if (!container) return;
+
+    let targetProjectId = null;
+
+    if (currentStudentMode === 'leader') {
+        // --- LEADER MODE ---
+        // Fetch/use the project ID where this student is the LEADER
+        if (!currentStudentProjectId) await fetchActiveProjectId();
+        targetProjectId = currentStudentProjectId;
+
+        if (!targetProjectId) {
+            container.innerHTML = `<p style="color:#856404; background:#fff3cd; padding:12px; border-radius:6px;">⚠️ You have not registered/created a project as a Team Leader yet.</p>`;
+            return;
+        }
+    } else {
+        // --- TEAM MEMBER MODE ---
+        // Fetch ONLY the project where this student is a MEMBER (not leader)
+        try {
+            const res = await fetch(`http://127.0.0.1:5000/api/student/joined-project/${leaderId}`);
+            const data = await res.json();
+            
+            if (data.status === 'success' && data.has_team && data.project) {
+                targetProjectId = data.project.Team_ID;
+            } else {
+                container.innerHTML = `<p style="color:#666; background:#f8fafc; padding:12px; border-radius:6px; border:1px solid #e2e8f0;">ℹ️ You are not currently joined as a member in any other leader's team.</p>`;
+                return;
+            }
+        } catch (e) {
+            console.error("Error fetching joined team project for docs view:", e);
+            container.innerHTML = `<p style="color:red;">Error fetching member team documents.</p>`;
+            return;
+        }
+    }
+
+    // Fetch documents specifically for the resolved targetProjectId
+    try {
+        const res = await fetch(`http://127.0.0.1:5000/api/document/project/${targetProjectId}`);
+        const data = await res.json();
+
+        if (data.status === 'success' && data.documents && data.documents.length > 0) {
+            let html = `<table>
+                <thead>
+                    <tr>
+                        <th>Document Type</th>
+                        <th>File Name</th>
+                        <th>Uploaded Date</th>
+                        <th>Status</th>
+                        <th>Feedback</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+            data.documents.forEach(doc => {
+                const docStatus = doc.Status || doc.status || 'Under Review';
+                let statusBadge = `<span style="background:#ffc107; color:#333; padding:3px 8px; border-radius:10px; font-weight:bold; font-size:0.8rem;">⏳ ${docStatus}</span>`;
+
+                if (docStatus === 'Approved') statusBadge = `<span style="background:#28a745; color:white; padding:3px 8px; border-radius:10px; font-weight:bold; font-size:0.8rem;">✅ Approved</span>`;
+                else if (docStatus === 'Changes Requested') statusBadge = `<span style="background:#dc3545; color:white; padding:3px 8px; border-radius:10px; font-weight:bold; font-size:0.8rem;">⚠️ Changes Requested</span>`;
+
+                html += `
+                    <tr>
+                        <td><b>${doc.Doc_Type || 'Document'}</b></td>
+                        <td><a href="http://127.0.0.1:5000/api/document/view/${doc.File_Name}" target="_blank">${doc.File_Name}</a></td>
+                        <td>${new Date(doc.Uploaded_At).toLocaleDateString()}</td>
+                        <td>${statusBadge}</td>
+                        <td>${doc.Faculty_Feedback || '<i>No feedback yet</i>'}</td>
+                    </tr>
+                `;
+            });
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        } else {
+            container.innerHTML = `<p style="color:#666;">No documents uploaded for this project yet.</p>`;
+        }
+    } catch (err) {
+        container.innerHTML = `<p style="color:red;">Error loading documents history.</p>`;
+    }
+}
+</script>
+</body>
+</html>

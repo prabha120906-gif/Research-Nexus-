@@ -1,0 +1,564 @@
+* { 
+    box-sizing: border-box; 
+    margin: 0; 
+    padding: 0; 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+}
+
+body { 
+    display: flex; 
+    height: 100vh; 
+    background-color: #f4f6f9; 
+}
+
+/* LEFT SIDEBAR STYLING */
+.sidebar {
+    width: 290px;
+    background: #2a5298;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+}
+
+/* PROFILE CARD TOP LEFT */
+.profile-card {
+    text-align: center;
+    padding-bottom: 15px;
+}
+
+.avatar-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #2a5298;
+    font-size: 1.8rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px auto;
+    border: 3px solid #1e3c72;
+    overflow: hidden;
+}
+
+.profile-card h3 { 
+    font-size: 1.1rem; 
+    margin-bottom: 4px; 
+}
+
+.profile-card p { 
+    font-size: 0.85rem; 
+    opacity: 0.9; 
+}
+
+/* ROLE BADGE */
+.role-badge {
+    display: inline-block;
+    background: #ffc107;
+    color: #333;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 4px 12px;
+    border-radius: 12px;
+    margin-top: 6px;
+}
+
+.divider {
+    border: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.2);
+    margin: 15px 0;
+}
+
+/* NAVIGATION MENU LINKS */
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.nav-links li a {
+    color: white;
+    text-decoration: none;
+    padding: 12px 15px;
+    border-radius: 6px;
+    display: block;
+    font-size: 0.95rem;
+    transition: 0.3s;
+}
+
+.nav-links li a:hover, 
+.nav-links li a.active {
+    background: #1e3c72;
+}
+
+.switch-btn {
+    background: #17a2b8;
+    color: white;
+    border: none;
+    padding: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    margin-top: 10px;
+    width: 100%;
+}
+
+.logout-btn {
+    margin-top: auto;
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+/* MAIN RIGHT CONTENT AREA */
+.main-content {
+    flex: 1;
+    padding: 30px;
+    overflow-y: auto;
+}
+
+.header-bar {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    margin-bottom: 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.content-card {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    margin-bottom: 20px;
+}
+
+.role-section-title {
+    font-size: 1.1rem;
+    font-weight: bold;
+    margin-bottom: 10px;
+    color: #2a5298;
+}
+
+.tag-supervisor { 
+    background: #d4edda; 
+    color: #155724; 
+    padding: 4px 8px; 
+    border-radius: 4px; 
+    font-size: 0.8rem; 
+    font-weight: bold; 
+}
+
+.tag-member { 
+    background: #cce5ff; 
+    color: #004085; 
+    padding: 4px 8px; 
+    border-radius: 4px; 
+    font-size: 0.8rem; 
+    font-weight: bold; 
+}
+
+/* BUTTON & TABLE STYLING FOR PROPOSALS */
+.btn-approve { 
+    background: #28a745; 
+    color: white; 
+    border: none; 
+    padding: 8px 14px; 
+    border-radius: 5px; 
+    cursor: pointer; 
+    font-weight: bold; 
+    margin-right: 5px; 
+}
+
+.btn-reject { 
+    background: #dc3545; 
+    color: white; 
+    border: none; 
+    padding: 8px 14px; 
+    border-radius: 5px; 
+    cursor: pointer; 
+    font-weight: bold; 
+}
+
+table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    margin-top: 15px; 
+}
+
+th, td { 
+    padding: 12px; 
+    text-align: left; 
+    border-bottom: 1px solid #ddd; 
+}
+
+th { 
+    background-color: #f8f9fa; 
+    color: #333; 
+}
+
+/* MODAL POPUP FOR ROLE SELECTION */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-card {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    text-align: center;
+    max-width: 450px;
+    width: 90%;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+}
+
+.modal-card h2 { 
+    color: #2a5298; 
+    margin-bottom: 10px; 
+}
+
+.modal-card p { 
+    color: #666; 
+    margin-bottom: 25px; 
+    font-size: 0.95rem; 
+}
+
+.role-opt-btn {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 1rem;
+    transition: 0.3s;
+}
+
+.btn-sup { 
+    background: #1e3c72; 
+    color: white; 
+}
+
+.btn-sup:hover { 
+    background: #2a5298; 
+}
+
+.btn-mem { 
+    background: #28a745; 
+    color: white; 
+}
+
+.btn-mem:hover { 
+    background: #218838; 
+}
+
+/* --- SECTION BOUNDARY BOX CONTAINERS FOR DASHBOARD OVERVIEW --- */
+.dashboard-boundary-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 22px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-boundary-box:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+
+.boundary-box-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #f1f5f9;
+}
+
+.boundary-box-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #1e3c72;
+    font-weight: 700;
+}
+
+.box-title-icon {
+    font-size: 1.3rem;
+}
+
+/* STAT CARDS LAYOUT */
+.stat-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
+}
+
+.stat-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.stat-card:hover {
+    border-color: #1e3c72;
+    background: #ffffff;
+    transform: translateY(-3px);
+    box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+}
+
+.stat-card.pending {
+    border-left: 5px solid #ffc107;
+}
+
+.stat-card.active {
+    border-left: 5px solid #28a745;
+}
+
+.stat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stat-title {
+    font-size: 0.85rem;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.stat-icon {
+    font-size: 1.4rem;
+}
+
+.stat-number {
+    font-size: 2.2rem;
+    font-weight: bold;
+    color: #0f172a;
+    margin: 10px 0;
+}
+
+.stat-footer {
+    font-size: 0.82rem;
+    color: #1e3c72;
+    font-weight: 600;
+}
+
+/* PROGRESS & RATIO BARS */
+.ratio-progress-container {
+    width: 100%;
+    height: 12px;
+    background-color: #e2e8f0;
+    border-radius: 6px;
+    display: flex;
+    overflow: hidden;
+    margin-top: 12px;
+}
+
+.ratio-bar-approved {
+    background-color: #28a745;
+    height: 100%;
+    transition: width 0.4s ease;
+}
+
+.ratio-bar-pending {
+    background-color: #ffc107;
+    height: 100%;
+    transition: width 0.4s ease;
+}
+
+/* QUICK ACTION BUTTONS GRID */
+.quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+}
+
+.action-btn-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 14px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #334155;
+    transition: all 0.2s ease;
+}
+
+.action-btn-card:hover {
+    background: #1e3c72;
+    color: #ffffff;
+    border-color: #1e3c72;
+    transform: translateY(-2px);
+}
+/* --- FLOATING TOAST CONTAINER (OVERLAY ONLY) --- */
+#toast-container {
+    position: fixed !important;
+    top: 20px !important;
+    right: 20px !important;
+    z-index: 999999 !important; /* Floats above all dashboard content */
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none; /* Prevents container from blocking page clicks */
+}
+
+/* --- TOAST CARD STYLING --- */
+.toast-card {
+    pointer-events: auto; /* Enables clicking close button */
+    background-color: #ffffff;
+    color: #1e293b;
+    width: 320px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border-left: 5px solid #eab308; /* Accent border matching feedback status */
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    font-family: inherit;
+    animation: slideInRight 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.toast-card.hide {
+    opacity: 0;
+    transform: translateX(120%);
+}
+
+.toast-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.toast-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.toast-close-btn {
+    background: none;
+    border: none;
+    font-size: 14px;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 0;
+}
+
+.toast-close-btn:hover {
+    color: #475569;
+}
+
+.toast-body {
+    font-size: 12.5px;
+    color: #64748b;
+    line-height: 1.4;
+    margin: 0;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(120%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+        /* Essential Workspace & Modal Styling */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        }
+        .modal-card {
+            background: #ffffff;
+            padding: 25px 30px;
+            border-radius: 12px;
+            max-width: 480px;
+            width: 90%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        .modal-card h2 { margin-top: 0; color: #1e3c72; }
+        .modal-card p { color: #64748b; font-size: 0.95rem; margin-bottom: 20px; }
+        .role-opt-btn {
+            display: block;
+            width: 100%;
+            padding: 12px 15px;
+            margin-bottom: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.2s ease;
+            text-align: left;
+        }
+        .role-opt-btn:hover { transform: translateY(-2px); }
+        .btn-sup { background: #fff3cd; color: #856404; border: 1px solid #ffebaa; }
+        .btn-leader { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .btn-mem { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+
+        .role-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+        .switch-btn {
+            background: #5282db;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 10px 0;
+            width: 100%;
+            font-weight: bold;
+        }
+        .switch-btn:hover { background: #142850; }
+        .tag-leader { background: #0c5460; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
+        .tag-member { background: #155724; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }

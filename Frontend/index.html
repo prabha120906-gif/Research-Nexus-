@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Nexus Portal - Login & Register</title>
+    <link rel="stylesheet" href="css/index.css">
+</head>
+<body>
+
+    <!-- LEFT PANEL: LOGIN & REGISTER FORMS -->
+    <div class="left-panel">
+        <div class="form-container">
+            
+            <!-- TOGGLE TABS -->
+            <div class="tab-header">
+                <div class="tab-btn active" id="loginTabBtn" onclick="switchTab('login')">Login</div>
+                <div class="tab-btn" id="registerTabBtn" onclick="switchTab('register')">Register</div>
+            </div>
+
+            <!-- 1. LOGIN FORM -->
+            <div id="loginForm">
+                <div class="form-group">
+                    <label>Select Role</label>
+                    <select id="loginRole" class="form-control">
+                        <option value="student">Student</option>
+                        <option value="faculty">Faculty</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="loginEmail" class="form-control" placeholder="teacher1@gmail.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" class="form-control" placeholder="Enter Password">
+                </div>
+                <button type="button" class="btn-submit" onclick="handleLogin(event)">Login</button>
+            </div>
+
+            <!-- 2. REGISTER FORM -->
+            <div id="registerForm" style="display: none;">
+                <div class="form-group">
+                    <label>Register As</label>
+                    <select id="regRole" class="form-control" onchange="toggleRoleFields()">
+                        <option value="student">Student</option>
+                        <option value="faculty">Faculty</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regName" class="form-control" placeholder="Full Name">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="regEmail" class="form-control" placeholder="Email Address">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="regPassword" class="form-control" placeholder="Password">
+                </div>
+                <div class="form-group">
+                    <label>Course / Department</label>
+                    <input type="text" id="regDept" class="form-control" placeholder="e.g. Computer Science, Biotech">
+                </div>
+
+                <!-- STUDENT FIELD: CLASS YEAR DROPDOWN -->
+                <div class="form-group" id="classYearGroup">
+                    <label>Class / Year</label>
+                    <select id="regClassYear" class="form-control">
+                        <option value="First Year">First Year (FY)</option>
+                        <option value="Second Year">Second Year (SY)</option>
+                        <option value="Third Year">Third Year (TY)</option>
+                        <option value="Fourth Year">Fourth Year (Final Year)</option>
+                    </select>
+                </div>
+
+                <!-- STUDENT FIELD: ROLL NUMBER -->
+                <div class="form-group" id="studentRollField">
+                    <label>Roll Number</label>
+                    <input type="text" id="regRoll" class="form-control" placeholder="e.g. 12">
+                </div>
+
+                <!-- FACULTY FIELD: EMPLOYEE ID -->
+                <div class="form-group" id="facultyEmpField" style="display: none;">
+                    <label>Employee ID</label>
+                    <input type="text" id="regEmpId" class="form-control" placeholder="e.g. EMP101">
+                </div>
+
+                <button class="btn-submit" onclick="handleRegister()">Register Account</button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL: BANNER TEXT -->
+    <div class="right-panel">
+        <h1>Research Nexus Portal</h1>
+        <p>A Unified Academic Platform for Research Project Collaboration, Task Tracking & Institutional Innovation.</p>
+    </div>
+
+<script>
+    // Uniform API Base URL (Localhost connection error talnyasathi)
+    const API_BASE_URL = 'http://127.0.0.1:5000/api';
+
+    function switchTab(type) {
+        if(type === 'login') {
+            document.getElementById('loginForm').style.display = 'block';
+            document.getElementById('registerForm').style.display = 'none';
+            document.getElementById('loginTabBtn').classList.add('active');
+            document.getElementById('registerTabBtn').classList.remove('active');
+        } else {
+            document.getElementById('loginForm').style.display = 'none';
+            document.getElementById('registerForm').style.display = 'block';
+            document.getElementById('registerTabBtn').classList.add('active');
+            document.getElementById('loginTabBtn').classList.remove('active');
+        }
+    }
+
+    function toggleRoleFields() {
+        const role = document.getElementById('regRole').value;
+        if(role === 'student') {
+            document.getElementById('classYearGroup').style.display = 'block';
+            document.getElementById('studentRollField').style.display = 'block';
+            document.getElementById('facultyEmpField').style.display = 'none';
+        } else {
+            document.getElementById('classYearGroup').style.display = 'none';
+            document.getElementById('studentRollField').style.display = 'none';
+            document.getElementById('facultyEmpField').style.display = 'block';
+        }
+    }
+
+    async function handleLogin(e) {
+
+        if (e) e.preventDefault();
+
+        const role = document.getElementById('loginRole').value;
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value.trim();
+
+        if(!email || !password) {
+            alert("Please fill in all login details!");
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role, email, password })
+            });
+            const data = await res.json();
+
+            if(res.ok && data.status === 'success') {
+                // Save complete user object and credentials to localStorage
+                if (data.user) {
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    localStorage.setItem('nexus_user', JSON.stringify(data.user));
+                    localStorage.setItem('student_id', data.user.Student_ID || data.user.id || '');
+                    localStorage.setItem('student_name', data.user.Name || data.user.name || '');
+                    localStorage.setItem('student_dept', data.user.Department || data.user.department || '');
+                    localStorage.setItem('student_roll', data.user.Roll_Number || data.user.roll_number || '');
+                }
+                localStorage.setItem('user_role', role);
+
+                alert("Login Successful!");
+
+                // Redirection based on role
+                const userRole = data.role || role;
+                setTimeout(() => {
+                    if(userRole === 'student') {
+                        window.location.href = 'student_dashboard.html';
+                    } else if (userRole === 'faculty' || role === 'faculty') {
+                        window.location.href = 'faculty_dashboard.html';
+                    }
+                }, 300);
+            } else {
+                alert(data.message || "Invalid Email or Password!");
+            }
+        } catch(err) {
+            console.error("Login Error:", err);
+            alert("Backend server connection failed! Make sure Python app.py is running on port 5000.");
+        }
+    }
+
+    async function handleRegister() {
+        const role = document.getElementById('regRole').value;
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
+        const password = document.getElementById('regPassword').value.trim();
+        const department = document.getElementById('regDept').value.trim();
+
+        if(!name || !email || !password || !department) {
+            alert("Please fill all required details!");
+            return;
+        }
+
+        const payload = { role, name, email, password, department };
+
+        if(role === 'student') {
+            const classYear = document.getElementById('regClassYear').value;
+            const rollNo = document.getElementById('regRoll').value.trim();
+
+            if(!rollNo) {
+                alert("Please enter Roll Number!");
+                return;
+            }
+
+            payload.class_year = classYear;
+            payload.roll_number = rollNo;
+        } else {
+            const empId = document.getElementById('regEmpId').value.trim();
+            if(!empId) {
+                alert("Please enter Employee ID!");
+                return;
+            }
+            payload.employee_id = empId;
+        }
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if(res.ok && data.status === 'success') {
+                alert("🎉 Registration Successful! Please Login.");
+                switchTab('login');
+            } else {
+                alert(data.message || "Registration failed!");
+            }
+        } catch(err) {
+            console.error("Register Error:", err);
+            alert("Backend server connection failed! Make sure Python app.py is running on port 5000.");
+        }
+    }
+</script>
+
+</body>
+</html>
